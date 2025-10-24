@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Интерактивный гид: самые популярные породы собак</title>
+  <style>
+    :root{
+      --soft-green: #e7f9e9; /* нежно зелёный */
+      --soft-lemon: #fffde7; /* нежно лимонный */
+      --accent: #7aa77a;
+      --card-shadow: 0 6px 18px rgba(0,0,0,0.08);
+      --radius: 14px;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+    body{background: linear-gradient(180deg,var(--soft-green),var(--soft-lemon));margin:0;color:#123;}
+    header{padding:24px;text-align:center}
+    h1{margin:0;font-size:clamp(20px,3vw,36px);}
+    .container{max-width:1100px;margin:18px auto;padding:18px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+
+    .breed-card{background:#fff;padding:12px;border-radius:var(--radius);box-shadow:var(--card-shadow);overflow:hidden;display:flex;flex-direction:column}
+    .breed-card img{width:100%;height:180px;object-fit:cover;border-radius:10px}
+    .breed-card h3{margin:10px 0 6px}
+    .breed-card p{flex:1;margin:0}
+    .btn{display:inline-block;padding:8px 12px;border-radius:10px;background:var(--accent);color:white;text-decoration:none;border:none;cursor:pointer}
+
+    /* Quiz */
+    .quiz{background:rgba(255,255,255,0.9);padding:16px;border-radius:12px;box-shadow:var(--card-shadow);margin-top:20px}
+    .question{margin-bottom:14px}
+    .choices button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);background:white}
+    .choices button.correct{border-color:green;background:#eef9ee}
+    .choices button.wrong{border-color:red;background:#ffecec}
+
+    footer{margin:30px 0;padding:12px;text-align:center;color:#234}
+
+    /* small helpers */
+    .top-row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .controls{display:flex;gap:8px}
+
+    /* responsive image gallery */
+    .gallery{display:flex;gap:8px;overflow:auto;padding-bottom:6px}
+    .gallery img{width:160px;height:100px;object-fit:cover;border-radius:8px}
+
+    /* accessibility */
+    button:focus, .btn:focus {outline:3px solid #cfe9cfe8}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="top-row">
+        <h1>Интерактивный гид: самые популярные породы собак 🐶</h1>
+        <div class="controls">
+          <button class="btn" id="start-quiz">Пройти викторину</button>
+          <button class="btn" id="show-all">Показать все факты</button>
+        </div>
+      </div>
+      <p style="opacity:0.8">Фото подбираются автоматически (источники: открытые фотобанки). Нажмите на карточку породы, чтобы узнать интересные факты.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section aria-label="Галерея пород">
+      <h2>Породы</h2>
+      <div class="grid" id="breeds">
+        <!-- Карточки пород будут добавлены через JS -->
+      </div>
+    </section>
+
+    <section class="quiz" id="quiz-section" style="display:none;">
+      <h2>Викторина: проверь свои знания (12 вопросов)</h2>
+      <div id="quiz"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button class="btn" id="prev">Назад</button>
+        <button class="btn" id="next">Вперёд</button>
+        <button class="btn" id="finish">Завершить</button>
+      </div>
+      <div id="score" style="margin-top:12px;font-weight:600"></div>
+    </section>
+
+    <section aria-label="Галерея изображений" style="margin-top:18px">
+      <h2>Галерея</h2>
+      <div class="gallery" id="gallery"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <small>Сделано для детей и взрослых — учись играя!</small>
+    </div>
+  </footer>
+
+  <template id="breed-template">
+    <article class="breed-card" tabindex="0">
+      <img alt="фото породы" />
+      <h3></h3>
+      <p></p>
+      <div style="margin-top:8px">
+        <button class="btn show-facts">Узнать больше</button>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    // Данные по породам: имя, короткий текст, интересные факты
+    // Для фотографий используем динамический источник (Unsplash source) по ключевому слову породы.
+    const breeds = [
+      {
+        id: 'labrador',
+        name: 'Labrador Retriever',
+        short: 'Дружелюбный семейный охотничий пес, отличный компаньон.',
+        facts: [
+          'Происходит от рабочих водяных собак Ньюфаундленда.',
+          'Очень умный и легко обучается, часто служит в спасательных и терапевтических командах.',
+          'Любит плавать и приносить предметы.'
+        ],
+        imgQuery: 'labrador+retriever+dog'
+      },
+      {
+        id: 'german',
+        name: 'German Shepherd',
+        short: 'Умный и преданный рабочий пес, часто используется в полиции.',
+        facts: [
+          'Развит в Германии как рабочая собака для пастьбы и охраны.',
+          'Известны своей преданностью, послушанием и разнообразием задач, которые выполняют.'
+        ],
+        imgQuery: 'german+shepherd+dog'
+      },
+      {
+        id: 'golden',
+        name: 'Golden Retriever',
+        short: 'Дружелюбный и нежный, идеален для семей и как помощник.',
+        facts: [
+          'Выведен в Великобритании для охоты на водоплавающую дичь.',
+          'Часто используется как служебная собака: поводырь, спасатель, терапевт.'
+        ],
+        imgQuery: 'golden+retriever+dog'
+      },
+      {
+        id: 'french',
+        name: 'French Bulldog',
+        short: 'Компактный, игривый и популярный городской питомец.',
+        facts: [
+          'Популярность резко возросла в городах из-за небольшого размера и характера.',
+          'Имеет дружелюбный и игривый характер, но нуждается в осторожности в жаркую погоду.'
+        ],
+        imgQuery: 'french+bulldog+dog'
+      },
+      {
+        id: 'beagle',
+        name: 'Beagle',
+        short: 'Небольшой охотничий пес с отличным нюхом и дружелюбным нравом.',
+        facts: [
+          'Использовался для выслеживания мелкой дичи; отличается сильным обонянием.',
+          'Активный и любознательный — нужен дневной выгул и игры.'
+        ],
+        imgQuery: 'beagle+dog'
+      },
+      {
+        id: 'poodle',
+        name: 'Poodle (Пудель)',
+        short: 'Очень умный, энергичный и легко поддающийся дрессировке.',
+        facts: [
+          'Пудели бывают трёх размеров: стандартный, миниатюрный и той.',
+          'Считаются одними из самых умных пород и часто участвуют в шоу.'
+        ],
+        imgQuery: 'poodle+dog'
+      },
+      {
+        id: 'husky',
+        name: 'Siberian Husky',
+        short: 'Активный ездовой пес с яркой внешностью и голубыми глазами у некоторых особей.',
+        facts: [
+          'Выведены чукчами Сибири для езды в упряжке и выносливости в холоде.',
+          'Очень энергичны и любят присоединяться к активному образу жизни владельца.'
+        ],
+        imgQuery: 'siberian+husky+dog'
+      },
+      {
+        id: 'chihuahua',
+        name: 'Chihuahua',
+        short: 'Очень маленькая, но смелая собачка — отличный компаньон в квартире.',
+        facts: [
+          'Одна из самых маленьких пород в мире, родом из Мексики.',
+          'Часто выбирают за компактность, но они умны и требуют внимания.'
+        ],
+        imgQuery: 'chihuahua+dog'
+      }
+    ];
+
+    // Куки/локальное хранилище для викторины
+    const QUIZ_KEY = 'dog-guide-quiz';
+
+    // Вставим карточки
+    const breedsContainer = document.getElementById('breeds');
+    const gallery = document.getElementById('gallery');
+
+    breeds.forEach(b => {
+      const tpl = document.getElementById('breed-template');
+      const node = tpl.content.firstElementChild.cloneNode(true);
+      node.querySelector('h3').textContent = b.name;
+      node.querySelector('p').textContent = b.short;
+      const img = node.querySelector('img');
+      // Используем Unsplash Source чтобы динамически получить фото по запросу
+      img.src = `https://source.unsplash.com/600x400/?${encodeURIComponent(b.imgQuery)}`;
+      img.alt = `${b.name} photo`;
+      node.querySelector('.show-facts').addEventListener('click', ()=> showFacts(b));
+      node.addEventListener('keypress', e=>{ if(e.key==='Enter') showFacts(b) });
+      breedsContainer.appendChild(node);
+
+      // Добавим в галерею уменьшенную версию
+      const gImg = document.createElement('img');
+      gImg.src = `https://source.unsplash.com/400x300/?${encodeURIComponent(b.imgQuery)}`;
+      gImg.alt = b.name;
+      gallery.appendChild(gImg);
+    });
+
+    function showFacts(breed){
+      const text = `<strong>${breed.name}</strong>\n\n` + breed.facts.map((f,i)=> (i+1)+'. '+f).join('\n');
+      // простая и красивая модалка через alert — для детей и взрослых достаточно
+      alert(text);
+    }
+
+    // --- Викторина ---
+    const quizEl = document.getElementById('quiz');
+    const quizSection = document.getElementById('quiz-section');
+    const startBtn = document.getElementById('start-quiz');
+    const showAllBtn = document.getElementById('show-all');
+
+    startBtn.addEventListener('click', ()=>{ quizSection.style.display='block'; window.scrollTo({top:quizSection.offsetTop,behavior:'smooth'}) });
+    showAllBtn.addEventListener('click', ()=>{
+      // Показываем все факты в одном модале
+      const all = breeds.map(b=> `<strong>${b.name}:</strong> ${b.facts.join(' — ')}`).join('\n\n');
+      alert(all);
+    });
+
+    // Вопросы (12) — сбалансированные: простые факты, визуальные и логические
+    const questions = [
+      {q:'Какая порода известна как отличный семейный охотничий пес и любит плавать?', a: 'Labrador Retriever', choices:['Beagle','German Shepherd','Labrador Retriever','Chihuahua']},
+      {q:'Какая порода часто используется в полиции и службах?', a: 'German Shepherd', choices:['Poodle','German Shepherd','Chihuahua','Beagle']},
+      {q:'Какая порода славится дружелюбным характером и была выведена для охоты на водоплавающую дичь?', a:'Golden Retriever', choices:['Golden Retriever','French Bulldog','Poodle','Siberian Husky']},
+      {q:'Правда или ложь: французский бульдог очень хорошо переносит жаркую погоду.', a:false, choices:[true,false]},
+      {q:'Какую породу чаще всего представляют как маленькую и смелую, родом из Мексики?', a:'Chihuahua', choices:['Chihuahua','Beagle','Labrador Retriever','Poodle']},
+      {q:'У какой породы очень острое обоняние и которая historically применяется для выслеживания дичи?', a:'Beagle', choices:['Siberian Husky','Beagle','French Bulldog','Chihuahua']},
+      {q:'Пудели бывают нескольких размеров. Это правда или ложь?', a:true, choices:[true,false]},
+      {q:'У какой породы двойная толстая шёрстка, и она изначально использовалась как ездовая собака?', a:'Siberian Husky', choices:['Poodle','Siberian Husky','French Bulldog','German Shepherd']},
+      {q:'Какой ответитель: какая порода самая маленькая из перечисленных?', a:'Chihuahua', choices:['Labrador Retriever','Golden Retriever','Chihuahua','Siberian Husky']},
+      {q:'True or False: Poodles are considered one of the most intelligent dog breeds.', a:true, choices:[true,false]},
+      {q:'Which breed is often chosen for urban apartments because of its compact size and popular as a pet in cities?', a:'French Bulldog', choices:['Beagle','French Bulldog','Siberian Husky','Poodle']},
+      {q:'Which breed is known for being an excellent swimmer and retriever?', a:'Labrador Retriever', choices:['German Shepherd','Labrador Retriever','Beagle','Chihuahua']}
+    ];
+
+    // shuffle helper
+    function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a }
+
+    let state = { index:0, answers: Array(questions.length).fill(null) };
+
+    function renderQuestion(i){
+      const quest = questions[i];
+      quizEl.innerHTML = '';
+      const qDiv = document.createElement('div');
+      qDiv.className='question';
+      const qTitle = document.createElement('h3'); qTitle.textContent = `Вопрос ${i+1}: ${quest.q}`;
+      qDiv.appendChild(qTitle);
+      const choicesDiv = document.createElement('div'); choicesDiv.className='choices';
+
+      // If choices are booleans, show Да/Нет
+      const optionList = quest.choices.map(choice=>choice);
+      optionList.forEach(choice=>{
+        const btn = document.createElement('button');
+        btn.type='button';
+        btn.innerHTML = (typeof choice === 'boolean') ? (choice ? 'Да' : 'Нет') : choice;
+        btn.addEventListener('click', ()=>{
+          // mark
+          state.answers[i] = choice;
+          // visual feedback
+          Array.from(choicesDiv.children).forEach(b=>b.classList.remove('correct','wrong'));
+          const isCorrect = (typeof quest.a === 'boolean') ? (quest.a === choice) : (quest.a === choice);
+          btn.classList.add(isCorrect? 'correct':'wrong');
+        });
+        choicesDiv.appendChild(btn);
+      });
+
+      qDiv.appendChild(choicesDiv);
+      quizEl.appendChild(qDiv);
+
+      // if answer already present, mark it
+      if(state.answers[i] !== null){
+        Array.from(choicesDiv.children).forEach(b=>{
+          const val = (b.innerText==='Да') ? true : (b.innerText==='Нет') ? false : b.innerText;
+          if(val === state.answers[i]){
+            const isCorrect = (typeof quest.a === 'boolean') ? (quest.a === val) : (quest.a === val);
+            b.classList.add(isCorrect? 'correct':'wrong');
+          }
+        })
+      }
+    }
+
+    document.getElementById('prev').addEventListener('click', ()=>{
+      if(state.index>0){ state.index--; renderQuestion(state.index) }
+    });
+    document.getElementById('next').addEventListener('click', ()=>{
+      if(state.index<questions.length-1){ state.index++; renderQuestion(state.index) }
+    });
+    document.getElementById('finish').addEventListener('click', ()=>{
+      // score
+      let score=0; let answered=0;
+      for(let i=0;i<questions.length;i++){
+        const q=questions[i]; const ans=state.answers[i];
+        if(ans!==null){ answered++; const correct = (typeof q.a === 'boolean') ? (q.a === ans) : (q.a === ans); if(correct) score++; }
+      }
+      const perc = Math.round((score/questions.length)*100);
+      document.getElementById('score').textContent = `Вы ответили на ${answered}/${questions.length} вопросов. Правильных: ${score} (${perc}%).`;
+      // подсказки для обучения
+      let tips = 'Пояснения:\n';
+      questions.forEach((q,idx)=>{
+        tips += `${idx+1}. ${q.q} ➜ Правильный ответ: ${q.a}\n`;
+      });
+      if(confirm(`Результат: ${score}/${questions.length} (${perc}%). Показать пояснения?`)){
+        alert(tips);
+      }
+    });
+
+    // Инициализация
+    renderQuestion(0);
+
+    // Попробуем сохранить прогресс
+    window.addEventListener('beforeunload', ()=>{
+      localStorage.setItem(QUIZ_KEY, JSON.stringify(state));
+    });
+    // загрузка прогресса
+    try{
+      const saved = JSON.parse(localStorage.getItem(QUIZ_KEY));
+      if(saved && Array.isArray(saved.answers)){
+        state = saved; renderQuestion(state.index || 0);
+      }
+    }catch(e){/* ignore */}
+
+    // Для детей — привлекательные подсказки при наведении
+    document.addEventListener('mouseover', e=>{
+      if(e.target.closest('.breed-card')){
+        e.target.closest('.breed-card').style.transform='translateY(-4px)';
+        e.target.closest('.breed-card').style.transition='transform 160ms ease-out';
+      }
+    });
+    document.addEventListener('mouseout', e=>{
+      if(e.target.closest('.breed-card')){
+        e.target.closest('.breed-card').style.transform='none';
+      }
+    });
+
+  </script>
+</body>
+</html>
